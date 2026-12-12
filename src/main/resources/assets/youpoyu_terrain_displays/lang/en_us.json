@@ -1,0 +1,9 @@
+{
+  "youpoyu_terrain_displays.inspect.no_target": "Look at a block and run the command again.",
+  "youpoyu_terrain_displays.inspect.not_supported": "%s is outside the display optimization scope.",
+  "youpoyu_terrain_displays.inspect.no_entity": "%s has no display block entity at this position.",
+  "youpoyu_terrain_displays.inspect.pending": "%s is waiting for its chunk display to be prepared.",
+  "youpoyu_terrain_displays.inspect.fallback": "%s uses its original renderer. Reason: %s",
+  "youpoyu_terrain_displays.inspect.baked": "%s uses the chunk mesh (%s display quads at %s).",
+  "youpoyu_terrain_displays.inspect.museum_partial": "%s uses the chunk mesh for %s display quads and original item rendering for %s exhibits with custom models or glint."
+}
