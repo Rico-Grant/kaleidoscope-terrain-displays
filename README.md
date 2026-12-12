@@ -14,6 +14,10 @@
 
 已有方块模型的菜品沿用原模型。炒锅和烤炉等设备保留实时动作。特殊材质和需要自定义绘制的物品会交回原渲染器。
 
+从 1.1.0 开始，同一个展品在一次客户端 tick 内的更新会合并。展示网格改变时刷新对应的渲染区块段，同一区块段每 tick 最多由本模组请求一次刷新。
+
+用准星对准展示方块并运行 `/kaleidoscope_displays inspect`，可以检查区块网格面数、等待更新的状态或回退到原渲染器的原因。该指令在客户端执行，联机也可使用。
+
 隔离联机测试使用 NeoForge 21.1.267 客户端与 21.1.268 服务端。开启 Sodium、Iris 与 Complementary Reimagined 后，火腿、餐桌、酒柜与串盘的网格随内容更新。服务端只安装了对应的森罗模组。
 
 ## 构建
@@ -25,3 +29,5 @@
 Client-side optimization for Minecraft 1.21.1 and NeoForge 21.1.267 or a later 21.1.x build. It moves supported static dishes and drink displays from Kaleidoscope Cookery, Tavern and Grilling into chunk meshes. Inventory and block state changes rebuild the display. Cooking animations and unsupported rendering layers use their original renderers.
 
 Install the [release JAR](../../releases) on the client with any of the supported mods above. The Youpoyu S3 addon takes precedence if both mods are installed. Build with JDK 21 and `./gradlew build`.
+
+Version 1.1.0 coalesces display updates each client tick and requests one rebuild per changed section. Aim at a display and run `/kaleidoscope_displays inspect` to see its quad count or fallback reason.

@@ -25,6 +25,6 @@ public abstract class BlockEntityModelDataMixin implements ModelGeometry.Holder 
     // BlockEntity inherits NeoForge's default empty model data.
     public ModelData getModelData() {
         var display = kaleidoscopeTerrain$display;
-        return display == null ? ModelData.EMPTY : display.modelData();
+        return DisplayRendering.usesCurrentModels(display) ? display.modelData() : ModelData.EMPTY;
     }
 }

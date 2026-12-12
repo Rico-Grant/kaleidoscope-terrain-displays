@@ -15,7 +15,7 @@ public abstract class ClientDisplayStateMixin {
     @Inject(method = "setServerVerifiedBlockState", at = @At("RETURN"))
     private void kaleidoscopeTerrain$refreshDisplayState(BlockPos pos, BlockState state, int flags, CallbackInfo ci) {
         if (DisplayRendering.supported(BuiltInRegistries.BLOCK.getKey(state.getBlock()))) {
-            DisplayRendering.refreshChangedState(((ClientLevel) (Object) this).getBlockEntity(pos));
+            DisplayRendering.queueStateChange(((ClientLevel) (Object) this).getBlockEntity(pos));
         }
     }
 }

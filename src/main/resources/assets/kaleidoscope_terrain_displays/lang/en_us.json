@@ -1,0 +1,8 @@
+{
+  "kaleidoscope_terrain_displays.inspect.no_target": "Look at a block and run the command again.",
+  "kaleidoscope_terrain_displays.inspect.not_supported": "%s is outside the display optimization scope.",
+  "kaleidoscope_terrain_displays.inspect.no_entity": "%s has no display block entity at this position.",
+  "kaleidoscope_terrain_displays.inspect.pending": "%s is waiting for its chunk display to be prepared.",
+  "kaleidoscope_terrain_displays.inspect.fallback": "%s uses its original renderer. Reason: %s",
+  "kaleidoscope_terrain_displays.inspect.baked": "%s uses the chunk mesh (%s display quads at %s)."
+}

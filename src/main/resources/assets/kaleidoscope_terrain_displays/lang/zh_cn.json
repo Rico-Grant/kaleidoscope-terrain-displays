@@ -1,0 +1,8 @@
+{
+  "kaleidoscope_terrain_displays.inspect.no_target": "请用准星对准方块，再运行指令。",
+  "kaleidoscope_terrain_displays.inspect.not_supported": "%s 未接入展品优化。",
+  "kaleidoscope_terrain_displays.inspect.no_entity": "%s 在此处缺少展品方块实体。",
+  "kaleidoscope_terrain_displays.inspect.pending": "%s 正在等待生成展示网格。",
+  "kaleidoscope_terrain_displays.inspect.fallback": "%s 正在使用原渲染器。原因：%s",
+  "kaleidoscope_terrain_displays.inspect.baked": "%s 已进入区块网格（%s 个展示面，坐标 %s）。"
+}

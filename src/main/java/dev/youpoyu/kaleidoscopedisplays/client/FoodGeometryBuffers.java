@@ -57,7 +57,7 @@ final class FoodGeometryBuffers implements MultiBufferSource {
                 || type == RenderType.itemEntityTranslucentCull(ATLAS)) {
             return new QuadConsumer(RenderType.translucent(), null);
         }
-        throw new UnsupportedOperationException("Unsupported display render layer " + type);
+        throw DisplayRendering.unsupportedLayer(type);
     }
 
     private final class QuadConsumer implements VertexConsumer {

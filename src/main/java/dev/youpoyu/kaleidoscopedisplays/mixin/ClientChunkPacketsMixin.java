@@ -19,11 +19,11 @@ public abstract class ClientChunkPacketsMixin {
     @Inject(method = "handleLevelChunkWithLight", at = @At("RETURN"))
     private void kaleidoscopeTerrain$bakeChunk(ClientboundLevelChunkWithLightPacket packet, CallbackInfo ci) {
         var chunk = level.getChunkSource().getChunkNow(packet.getX(), packet.getZ());
-        if (chunk != null) chunk.getBlockEntities().values().forEach(DisplayRendering::refresh);
+        if (chunk != null) chunk.getBlockEntities().values().forEach(DisplayRendering::queueRefresh);
     }
 
     @Inject(method = "handleBlockEntityData", at = @At("RETURN"))
     private void kaleidoscopeTerrain$bakeUpdate(ClientboundBlockEntityDataPacket packet, CallbackInfo ci) {
-        DisplayRendering.refresh(level.getBlockEntity(packet.getPos()));
+        DisplayRendering.queueRefresh(level.getBlockEntity(packet.getPos()));
     }
 }

@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 public final class DisplayRendering {
@@ -27,14 +28,16 @@ public final class DisplayRendering {
         "cold_cut_ham_slices", "kitchen_shelf", "fruit_basket", "bamboo_tray", "steamer", "chopping_board");
     private static final Set<String> GRILLING = Set.of("advanced_rack", "skewer_plate");
     private static final ThreadLocal<QuadBaker> CAPTURE = new ThreadLocal<>();
-    private static final MultiBufferSource ONLY_BLOCK_MODELS = layer -> { throw new UnsupportedOperationException(); };
+    private static final MultiBufferSource ONLY_BLOCK_MODELS = layer -> { throw unsupportedLayer(layer); };
     private static final System.Logger LOGGER = System.getLogger("kaleidoscope-terrain-displays");
     private static volatile int modelGeneration;
     private static final Set<ResourceLocation> REPORTED_FALLBACKS = new HashSet<>();
+    // Packet handlers, rendering and the tick flush share the client thread.
+    private static final Set<BlockEntity> PENDING = new LinkedHashSet<>();
 
     private DisplayRendering() {}
 
-    private static ResourceLocation id(BlockEntity entity) {
+    static ResourceLocation id(BlockEntity entity) {
         return BuiltInRegistries.BLOCK.getKey(entity.getBlockState().getBlock());
     }
 
@@ -47,42 +50,80 @@ public final class DisplayRendering {
         };
     }
 
-    public record Prepared(ModelData modelData, BlockState state, int generation, boolean replaceOriginalRenderer) {}
+    static UnsupportedOperationException unsupportedLayer(RenderType layer) {
+        String name = layer.toString();
+        int details = name.indexOf(":CompositeState");
+        if (details >= 0) name = name.substring(0, details) + "]";
+        return new UnsupportedOperationException("Unsupported render layer " + name);
+    }
+
+    public record Prepared(ModelData modelData, BlockState state, int generation, String fallbackReason) {
+        public boolean replaceOriginalRenderer() {
+            return fallbackReason == null;
+        }
+    }
 
     public static void modelsReloaded() {
         modelGeneration++;
     }
 
-    public static boolean beforeRender(BlockEntity entity, BlockEntityRenderer<BlockEntity> renderer) {
+    public static boolean usesCurrentModels(Prepared display) {
+        return display != null && display.generation() == modelGeneration;
+    }
+
+    public static boolean beforeRender(BlockEntity entity) {
         if (!supported(id(entity)) || entity.getLevel() == null || entity.isRemoved()) return false;
         Prepared built = ((ModelGeometry.Holder) entity).kaleidoscopeTerrain$getDisplay();
-        if (built == null || built.generation() != modelGeneration || built.state() != entity.getBlockState()) {
-            refresh(entity, renderer);
-            built = ((ModelGeometry.Holder) entity).kaleidoscopeTerrain$getDisplay();
-        }
-        return built != null && built.replaceOriginalRenderer();
+        boolean currentModels = usesCurrentModels(built);
+        if (!currentModels || built.state() != entity.getBlockState()) PENDING.add(entity);
+        return currentModels && built.replaceOriginalRenderer();
     }
 
-    public static void refresh(BlockEntity entity) {
-        if (entity == null || !supported(id(entity))) return;
-        var dispatcher = Minecraft.getInstance().getBlockEntityRenderDispatcher();
-        refresh(entity, dispatcher.getRenderer(entity));
+    static boolean awaitingBake(BlockEntity entity, Prepared display) {
+        return PENDING.contains(entity) || !usesCurrentModels(display)
+            || display.state() != entity.getBlockState();
     }
 
-    public static void refreshChangedState(BlockEntity entity) {
+    public static void queueRefresh(BlockEntity entity) {
+        if (entity != null && supported(id(entity))) PENDING.add(entity);
+    }
+
+    public static void queueStateChange(BlockEntity entity) {
         if (entity == null || !supported(id(entity))) return;
         var previous = ((ModelGeometry.Holder) entity).kaleidoscopeTerrain$getDisplay();
-        if (previous == null || previous.state() != entity.getBlockState()) refresh(entity);
+        if (previous == null || previous.state() != entity.getBlockState()) PENDING.add(entity);
     }
 
-    private static void refresh(BlockEntity entity, BlockEntityRenderer<BlockEntity> renderer) {
-        var level = entity.getLevel();
-        if (level == null || !level.isClientSide || entity.isRemoved()) return;
+    public static void flush() {
+        if (PENDING.isEmpty()) return;
+        var client = Minecraft.getInstance();
+        var level = client.level;
+        if (level == null) {
+            PENDING.clear();
+            return;
+        }
+        var dispatcher = client.getBlockEntityRenderDispatcher();
+        var dirtySections = new HashSet<Long>();
+        for (var entity : PENDING) {
+            if (entity.getLevel() != level || entity.isRemoved()) continue;
+            if (refresh(entity, dispatcher.getRenderer(entity))) dirtySections.add(SectionPos.asLong(entity.getBlockPos()));
+        }
+        PENDING.clear();
+        for (long section : dirtySections) {
+            client.levelRenderer.setSectionDirty(SectionPos.x(section), SectionPos.y(section), SectionPos.z(section));
+        }
+    }
 
+    private static boolean refresh(BlockEntity entity, BlockEntityRenderer<BlockEntity> renderer) {
         var blockId = id(entity);
+        var state = entity.getBlockState();
         QuadBaker baker = new QuadBaker();
-        boolean replace = false;
-        if (renderer != null && entity.getBlockState().getRenderShape() == RenderShape.MODEL) {
+        String fallbackReason = null;
+        if (renderer == null) {
+            fallbackReason = "No block entity renderer is registered";
+        } else if (state.getRenderShape() != RenderShape.MODEL) {
+            fallbackReason = "Block render shape is " + state.getRenderShape();
+        } else {
             CAPTURE.set(baker);
             try {
                 if (blockId.getNamespace().equals("kaleidoscope_tavern")) {
@@ -92,10 +133,11 @@ public final class DisplayRendering {
                     renderer.render(entity, 0, new PoseStack(), buffers, 0, OverlayTexture.NO_OVERLAY);
                     buffers.finish();
                 }
-                replace = true;
             } catch (RuntimeException unsupported) {
                 // A foreign renderer or a mod update can emit non-block geometry.
                 baker = new QuadBaker();
+                fallbackReason = unsupported instanceof UnsupportedOperationException && unsupported.getMessage() != null
+                    ? unsupported.getMessage() : unsupported.toString();
                 if (REPORTED_FALLBACKS.add(blockId)) {
                     LOGGER.log(System.Logger.Level.WARNING,
                         "Using the original renderer for " + blockId, unsupported);
@@ -107,13 +149,14 @@ public final class DisplayRendering {
 
         var holder = (ModelGeometry.Holder) entity;
         var previous = holder.kaleidoscopeTerrain$getDisplay();
-        var data = baker.finish().modelData();
-        holder.kaleidoscopeTerrain$setDisplay(new Prepared(data, entity.getBlockState(), modelGeneration, replace));
-        if (data == ModelData.EMPTY && (previous == null || previous.modelData() == ModelData.EMPTY)) return;
-        entity.requestModelDataUpdate();
-        var pos = entity.getBlockPos();
-        Minecraft.getInstance().levelRenderer.setSectionDirtyWithNeighbors(SectionPos.blockToSectionCoord(pos.getX()),
-            SectionPos.blockToSectionCoord(pos.getY()), SectionPos.blockToSectionCoord(pos.getZ()));
+        var geometry = baker.finish();
+        var oldData = previous == null ? ModelData.EMPTY : previous.modelData();
+        boolean unchanged = geometry.sameMesh(oldData.get(ModelGeometry.PROPERTY))
+            && (oldData == ModelData.EMPTY || previous.generation() == modelGeneration);
+        var data = unchanged ? oldData : geometry.modelData();
+        holder.kaleidoscopeTerrain$setDisplay(new Prepared(data, state, modelGeneration, fallbackReason));
+        if (!unchanged) entity.requestModelDataUpdate();
+        return !unchanged;
     }
 
     public static boolean captureBlock(BlockState state, PoseStack pose) {
