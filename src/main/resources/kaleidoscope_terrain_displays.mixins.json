@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.youpoyu.kaleidoscopedisplays.mixin",
+  "plugin": "dev.youpoyu.kaleidoscopedisplays.mixin.DisplayMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "BlockEntityModelDataMixin",
+    "BlockEntityRenderDispatcherMixin",
+    "BlockRenderDispatcherMixin",
+    "ClientChunkPacketsMixin",
+    "ClientDisplayStateMixin",
+    "SlicedHamRenderShapeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

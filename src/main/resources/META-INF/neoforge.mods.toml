@@ -1,0 +1,27 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="kaleidoscope_terrain_displays"
+version="${version}"
+displayName="Kaleidoscope Terrain Displays"
+authors="Rico-Grant"
+description='''Moves static displays from compatible Kaleidoscope mods into the chunk mesh.'''
+
+[[dependencies.kaleidoscope_terrain_displays]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.kaleidoscope_terrain_displays]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.267,21.2)"
+ordering="NONE"
+side="BOTH"
+
+[[mixins]]
+config="kaleidoscope_terrain_displays.mixins.json"
